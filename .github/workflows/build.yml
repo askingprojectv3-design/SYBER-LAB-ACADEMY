@@ -1,0 +1,48 @@
+name: Build SYBERSECURITY-ACADEMY
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Ekstrak zip (jika project diunggah dalam bentuk zip)
+        run: |
+          if ! find . -name settings.gradle -not -path './.git/*' | grep -q .; then
+            Z=$(ls *.zip | head -n 1)
+            echo "Mengekstrak: $Z"
+            unzip -o "$Z" -d project
+          fi
+
+      - name: Terima lisensi Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build APK
+        run: |
+          S=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          cd "$(dirname "$S")"
+          gradle assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CYBERLAB-APK
+          path: "**/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
